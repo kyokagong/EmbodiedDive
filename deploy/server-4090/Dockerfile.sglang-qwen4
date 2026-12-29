@@ -1,0 +1,101 @@
+# SGLang 1.0.1 + Qwen4-35B-A3B-FP8 (4x RTX 4090 SM89, TP=4) inference container
+# Enforces all 6 SM89 verification guardrails (Design Section 2.3 & 4.2):
+# - Prebuilt native flash-attn==2.8.3+cu132torch2.15 + nvidia-curand + isolated cu13 headers
+# - BF16 QSA Indexer & Mamba SSM + Pinned PLE offload + 12-bucket Prefill CUDA Graph
+# - Automatic multi-bucket (1k/3k/6k) JIT warmup before marking container healthy
+
+FROM nvidia/cuda:12.8.0-base-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    SGLANG_MM_PRECOMPUTE_HASH=true \
+    SGLANG_MM_AVOID_RETOKENIZE=true \
+    UV_LINK_MODE=copy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl ca-certificates git build-essential libnuma1 ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
+WORKDIR /app
+RUN uv python install 3.12 && uv venv /opt/venv --python 3.12
+ENV VIRTUAL_ENV=/opt/venv
+ENV PATH="/opt/venv/bin:${PATH}"
+
+ARG FLASH_ATTN_WHEEL_URL="https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v1.5.0/flash_attn-2.8.3%2Bcu132torch2.15-cp312-cp312-linux_x86_64.whl"
+
+RUN uv pip install --python /opt/venv/bin/python \
+    "sglang[all]==1.0.1" \
+    "nvidia-curand" \
+    "ninja" \
+    "httpx>=0.27.0" \
+    "pillow>=10.0.0" \
+    "numpy>=1.26.0,<3" \
+    && uv pip install --python /opt/venv/bin/python --no-deps "${FLASH_ATTN_WHEEL_URL}"
+
+COPY scripts/warmup_qwen4.py /app/scripts/warmup_qwen4.py
+
+RUN cat <<'EOF' > /app/entrypoint.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+rm -f /tmp/sglang_warmup_done
+
+CU13_ROOT="/opt/venv/lib/python3.12/site-packages/nvidia/cu13"
+if [ -d "${CU13_ROOT}" ]; then
+  ln -sfn "${CU13_ROOT}/lib" "${CU13_ROOT}/lib64"
+  if [ ! -e "${CU13_ROOT}/lib/libcudart.so" ] && [ -e "${CU13_ROOT}/lib/libcudart.so.13" ]; then
+    ln -sf libcudart.so.13 "${CU13_ROOT}/lib/libcudart.so"
+  fi
+  export CUDA_HOME="${CU13_ROOT}"
+  export PATH="${CUDA_HOME}/bin:${PATH}"
+  export CPATH="${CUDA_HOME}/include:${CUDA_HOME}/include/cccl:${CPATH:-}"
+  export LIBRARY_PATH="${CUDA_HOME}/lib:${CUDA_HOME}/lib64:/usr/lib/x86_64-linux-gnu:${LIBRARY_PATH:-}"
+  export LD_LIBRARY_PATH="${CUDA_HOME}/lib:${LD_LIBRARY_PATH:-}"
+fi
+
+MODEL_PATH="${MODEL_PATH:-/models/Qwen4-35B-A3B-FP8}"
+HOST="${HOST:-0.0.0.0}"
+PORT="${PORT:-8001}"
+TP_SIZE="${TP_SIZE:-4}"
+MEM_FRACTION="${MEM_FRACTION:-0.72}"
+
+/opt/venv/bin/python -m sglang.launch_server \
+  --model-path "${MODEL_PATH}" \
+  --trust-remote-code \
+  --tp-size "${TP_SIZE}" \
+  --disable-custom-all-reduce \
+  --host "${HOST}" \
+  --port "${PORT}" \
+  --ple-offload-embedding \
+  --ple-offload-backend pinned \
+  --qsa-indexer-dtype bfloat16 \
+  --mamba-ssm-dtype bfloat16 \
+  --mem-fraction-static "${MEM_FRACTION}" \
+  --cuda-graph-bs-prefill 16 32 64 128 192 256 384 512 768 1024 1536 2048 \
+  --context-length 65536 \
+  --max-running-requests 8 \
+  --tool-call-parser qwen4 \
+  --reasoning-parser qwen4 \
+  --enable-cache-report \
+  --speculative-algorithm NEXTN \
+  --speculative-num-steps 3 \
+  --speculative-eagle-topk 1 \
+  --speculative-num-draft-tokens 4 &
+
+SERVER_PID=$!
+trap 'kill -TERM "${SERVER_PID}" 2>/dev/null || true; wait "${SERVER_PID}" || true' INT TERM
+
+/opt/venv/bin/python /app/scripts/warmup_qwen4.py \
+  --base-url "http://127.0.0.1:${PORT}" \
+  --shm-dir /tmp/sglang_warmup
+
+touch /tmp/sglang_warmup_done
+wait "${SERVER_PID}"
+EOF
+RUN chmod +x /app/entrypoint.sh
+
+EXPOSE 8001
+ENTRYPOINT ["/app/entrypoint.sh"]

@@ -1,0 +1,71 @@
+# EmbodiedDive video-agent-gateway Example Configuration (Zero Secrets)
+# Copy to `gateway.yaml`. Provide Bearer Token via `GATEWAY_BEARER_TOKEN` env var
+# or a 0600-permission `auth.token_file`.
+
+bind_addr: "0.0.0.0:8080"
+
+# Default Docker internal bridge service name (never expose :8001 directly to LAN)
+# When running directly on host against local SGLang, change to "http://127.0.0.1:8001".
+upstream_url: "http://sglang-qwen4:8001"
+allowed_upstream_hosts:
+  - "127.0.0.1"
+  - "localhost"
+  - "::1"
+  - "sglang-qwen4"
+
+auth:
+  token_env: "GATEWAY_BEARER_TOKEN"
+  # token_file: "/etc/embodied-dive/bearer.token"  # must be chmod 0600 if used
+  healthz_require_auth: false
+  allowed_cidrs:
+    - "127.0.0.0/8"
+    - "::1/128"
+    - "10.0.0.0/8"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
+
+tokenizer:
+  tiktoken_model_path: "/models/tiktoken.model"
+  tokenizer_config_path: "/models/tokenizer_config.json"
+
+shm:
+  base_dir: "/dev/shm/embodied_dive"
+  quota_bytes: 8589934592   # 8 GiB hard cap
+  warning_ratio: 0.85
+  inactive_ttl_secs: 300
+  jpeg_quality: 85
+
+microbatch:
+  max_frames: 2
+  window_ms: 350
+  grayscale_mse_threshold: 12.0
+  min_pose_delta_m: 0.03
+  min_yaw_delta_deg: 2.0
+
+epoch:
+  token_watermark: 20000
+  step_watermark: 25
+  frame_watermark: 50
+
+scheduler:
+  warm_wait_threshold_ms: 250
+  warm_max_wait_ms: 450
+  decision_timeout_ms: 30000
+  abort_timeout_ms: 500
+  watch_interval_ms: 900
+  auto_low_after_failures: 2
+
+profiles:
+  system_prompt_path: "/app/profiles/qwen4-video/system_prompt.md"
+  epoch_summary_prompt_path: "/app/profiles/qwen4-video/epoch_summary_prompt.md"
+  sampling_profiles_path: "/app/profiles/qwen4-video/sampling_profiles.yaml"
+  robot_tools_path: "/app/contracts/schemas/robot-tools.v1.json"
+
+health:
+  poll_interval_ms: 2000
+  upstream_timeout_ms: 1500
+
+audit:
+  enabled: true
+  log_dir: "/var/log/embodied_dive/gateway"
+  channel_capacity: 4096

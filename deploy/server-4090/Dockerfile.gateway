@@ -1,0 +1,25 @@
+# Multi-stage Pure-Rust build for video-agent-gateway (< 50 MB final image, zero Python)
+FROM rust:bookworm AS builder
+
+WORKDIR /build
+COPY services/video-agent-gateway/Cargo.toml services/video-agent-gateway/Cargo.lock ./
+COPY services/video-agent-gateway/src ./src
+
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=builder /build/target/release/video-agent-gateway /usr/local/bin/video-agent-gateway
+COPY profiles/qwen4-video /app/profiles/qwen4-video
+COPY contracts/schemas/robot-tools.v1.json /app/contracts/schemas/robot-tools.v1.json
+
+ENV RUST_LOG=info \
+    GATEWAY_CONFIG=/etc/embodied-dive/gateway.yaml
+
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/video-agent-gateway"]

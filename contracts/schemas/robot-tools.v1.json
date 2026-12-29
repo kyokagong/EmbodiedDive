@@ -1,0 +1,423 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "approach_object",
+      "description": "Fine-align robot base within manipulation reach of an object.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "object_id": {
+            "type": "string"
+          },
+          "standoff_m": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "object_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "avoid_obstacle",
+      "description": "Execute local detour around a dynamic obstacle in hallway.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "wait"
+            ]
+          },
+          "clearance_m": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "direction"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_surface_clearance",
+      "description": "Check whether a target surface has enough free space for placement.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "surface_id": {
+            "type": "string"
+          },
+          "min_radius_m": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "surface_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "detect_objects",
+      "description": "Run local detector for specified object classes in current view.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "labels"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "finish_task",
+      "description": "Declare the user task complete and report concise summary.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_battery_status",
+      "description": "Read battery percentage and thermal headroom.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_robot_pose",
+      "description": "Read current map pose (x, y, yaw) and base velocity.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "inspect_roi",
+      "description": "Capture a high-resolution crop around normalized bounding box.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bbox_xyxy": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bbox_xyxy"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "move_relative",
+      "description": "Move robot base relative to current pose in meters and degrees.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "forward_m": {
+            "type": "number"
+          },
+          "lateral_m": {
+            "type": "number"
+          },
+          "yaw_deg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "forward_m",
+          "yaw_deg"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "navigate_to",
+      "description": "Navigate mobile base to a semantic location or waypoint.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Semantic target or waypoint name."
+          },
+          "speed": {
+            "type": "string",
+            "enum": [
+              "slow",
+              "normal",
+              "fast"
+            ]
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "open_door",
+      "description": "Open a room door or cabinet door along the path.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "door_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "door_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "pick_object",
+      "description": "Execute top-down or side grasp on a verified object.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "object_id": {
+            "type": "string"
+          },
+          "grasp_mode": {
+            "type": "string",
+            "enum": [
+              "top",
+              "side",
+              "pinch"
+            ]
+          },
+          "arm": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        "required": [
+          "object_id",
+          "grasp_mode"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "place_object",
+      "description": "Place currently held object gently onto a clear surface.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "surface_id": {
+            "type": "string"
+          },
+          "arm": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        "required": [
+          "surface_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "query_semantic_map",
+      "description": "Query known room waypoints and previously seen object locations.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "request_human_help",
+      "description": "Escalate to human operator when a physical blocker cannot be resolved.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "issue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "retract_arm",
+      "description": "Retract arm to safe travel posture before mobile navigation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "arm": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "both"
+            ]
+          }
+        },
+        "required": [
+          "arm"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "rotate_head",
+      "description": "Pan and tilt the robot head camera to inspect surroundings.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "pan_deg": {
+            "type": "number"
+          },
+          "tilt_deg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "pan_deg",
+          "tilt_deg"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_speed_limit",
+      "description": "Adjust maximum mobile base velocity for fragile cargo.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "max_mps": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "max_mps"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "stop_motion",
+      "description": "Immediately halt base and arm motion safely.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_grasp",
+      "description": "Check gripper force/width sensors to confirm object is securely held.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "arm": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        "required": [
+          "arm"
+        ]
+      }
+    }
+  }
+]

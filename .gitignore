@@ -1,0 +1,12 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+
+# Rust build artifacts
+services/video-agent-gateway/target/
+
+# Local deployment secrets & runtime configs (zero secrets in repo)
+deploy/server-4090/.env
+deploy/server-4090/config/gateway.yaml
+*.token

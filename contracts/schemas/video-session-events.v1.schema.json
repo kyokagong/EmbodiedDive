@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://embodieddive.local/schemas/video-session-events.v1.schema.json",
+  "title": "Embodied Video Agent WebSocket Events v1",
+  "oneOf": [
+    { "$ref": "#/$defs/ClientEvent" },
+    { "$ref": "#/$defs/ServerEvent" }
+  ],
+  "$defs": {
+    "ClientEvent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "session_id", "goal"],
+          "properties": {
+            "type": { "const": "task.start" },
+            "session_id": { "type": "string", "minLength": 1 },
+            "robot_id": { "type": "string" },
+            "goal": { "type": "string", "minLength": 1 },
+            "tools": { "type": "array", "items": { "type": "object" } },
+            "watch_while_acting": { "type": "boolean", "default": false },
+            "evict_previous": { "type": "boolean", "default": true },
+            "reasoning_effort": { "type": "string", "enum": ["off", "low", "high"] },
+            "resolution_profile": { "type": "string", "enum": ["cruise", "default", "roi_hd"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "call_id", "ok"],
+          "properties": {
+            "type": { "const": "tool.result" },
+            "call_id": { "type": "string", "minLength": 1 },
+            "ok": { "type": "boolean" },
+            "result": {},
+            "telemetry": { "type": "object" },
+            "request_decision": { "type": "boolean", "default": true },
+            "reasoning_effort": { "type": "string", "enum": ["off", "low", "high"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "task.steer" },
+            "text": { "type": "string", "minLength": 1 },
+            "preempt": { "type": "boolean", "default": true },
+            "reasoning_effort": { "type": "string", "enum": ["off", "low", "high"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "session.abort" },
+            "reason": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "ping" },
+            "ts_ms": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "DecisionMetrics": {
+      "type": "object",
+      "required": ["ttft_ms", "total_ms", "prompt_tokens", "cached_tokens", "completion_tokens", "cache_hit_pct"],
+      "properties": {
+        "warm_ms": { "type": ["number", "null"] },
+        "ttft_ms": { "type": "number" },
+        "total_ms": { "type": "number" },
+        "prompt_tokens": { "type": "integer", "minimum": 0 },
+        "cached_tokens": { "type": "integer", "minimum": 0 },
+        "completion_tokens": { "type": "integer", "minimum": 0 },
+        "cache_hit_pct": { "type": "number" }
+      }
+    },
+    "ServerEvent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "session_id", "epoch_id", "resolution_profile", "epoch_token_watermark", "epoch_step_watermark", "epoch_frame_watermark", "watch_while_acting"],
+          "properties": {
+            "type": { "const": "session.ready" },
+            "session_id": { "type": "string" },
+            "epoch_id": { "type": "integer", "minimum": 1 },
+            "resolution_profile": { "type": "string" },
+            "epoch_token_watermark": { "type": "integer" },
+            "epoch_step_watermark": { "type": "integer" },
+            "epoch_frame_watermark": { "type": "integer" },
+            "watch_while_acting": { "type": "boolean" },
+            "tools_count": { "type": "integer" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "call_id", "step", "name", "arguments", "reasoning_effort", "metrics"],
+          "properties": {
+            "type": { "const": "tool.call" },
+            "call_id": { "type": "string" },
+            "step": { "type": "integer", "minimum": 1 },
+            "name": { "type": "string" },
+            "arguments": { "type": "object" },
+            "reasoning_effort": { "type": "string" },
+            "syntax": { "type": "string", "enum": ["json_tag", "xml_function", "pythonic"] },
+            "metrics": { "$ref": "#/$defs/DecisionMetrics" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "step", "action", "message"],
+          "properties": {
+            "type": { "const": "watch.alert" },
+            "step": { "type": "integer" },
+            "action": { "type": "string" },
+            "call_id": { "type": ["string", "null"] },
+            "name": { "type": ["string", "null"] },
+            "arguments": { "type": ["object", "null"] },
+            "message": { "type": "string" },
+            "metrics": { "$ref": "#/$defs/DecisionMetrics" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "session_id", "step", "summary"],
+          "properties": {
+            "type": { "const": "task.completed" },
+            "session_id": { "type": "string" },
+            "step": { "type": "integer" },
+            "call_id": { "type": "string" },
+            "summary": { "type": "string" },
+            "metrics": { "$ref": "#/$defs/DecisionMetrics" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "session_id", "old_epoch_id", "new_epoch_id", "summary", "cleaned_frames"],
+          "properties": {
+            "type": { "const": "epoch.rolled" },
+            "session_id": { "type": "string" },
+            "old_epoch_id": { "type": "integer" },
+            "new_epoch_id": { "type": "integer" },
+            "summary": { "type": "string" },
+            "cleaned_frames": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "code", "message"],
+          "properties": {
+            "type": { "const": "error" },
+            "code": {
+              "type": "string",
+              "enum": [
+                "BAD_REQUEST",
+                "INVALID_FRAME_HEADER",
+                "SESSION_NOT_STARTED",
+                "SESSION_EVICTED",
+                "UPSTREAM_UNAVAILABLE",
+                "UPSTREAM_TIMEOUT",
+                "TOOL_PARSE_FAILED",
+                "ABORTED",
+                "INTERNAL_ERROR"
+              ]
+            },
+            "message": { "type": "string" },
+            "recoverable": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "pong" },
+            "ts_ms": { "type": "integer" }
+          }
+        }
+      ]
+    }
+  }
+}

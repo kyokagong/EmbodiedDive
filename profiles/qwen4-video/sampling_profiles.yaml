@@ -1,0 +1,41 @@
+# Qwen4-35B-A3B-FP8 dynamic thinking & sampling profiles (Design Section 4.3)
+profiles:
+  off:
+    reasoning_effort: "off"
+    temperature: 0.2
+    top_p: 0.80
+    top_k: 20
+    presence_penalty: 1.2
+    max_new_tokens: 256
+
+  low:
+    reasoning_effort: "low"
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 20
+    presence_penalty: 0.0
+    max_new_tokens: 768
+
+  high:
+    reasoning_effort: "high"
+    temperature: 1.0
+    top_p: 0.95
+    top_k: 20
+    presence_penalty: 0.0
+    max_new_tokens: 2048
+
+  watch:
+    reasoning_effort: "off"
+    temperature: 0.1
+    top_p: 0.80
+    top_k: 20
+    presence_penalty: 0.0
+    max_new_tokens: 64
+
+  epoch_summary:
+    reasoning_effort: "off"
+    temperature: 0.2
+    top_p: 0.80
+    top_k: 20
+    presence_penalty: 0.5
+    max_new_tokens: 384

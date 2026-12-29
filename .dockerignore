@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+services/video-agent-gateway/target
+deploy/server-4090/.env
+deploy/server-4090/config/gateway.yaml
+*.token
+benchmarks/results

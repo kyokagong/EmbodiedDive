@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EmbodiedDive 4×4090 — 2048 实时流式视觉 Agent 测试台</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-alt: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.warn { background: var(--amber); }
+  .dot.err { background: var(--red); }
+
+  .conn-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  input, select, button {
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #2563eb; }
+  button.danger { background: rgba(239, 68, 68, 0.16); border-color: var(--red); color: #fca5a5; }
+  button.danger:hover { background: rgba(239, 68, 68, 0.3); }
+
+  main {
+    display: grid;
+    grid-template-columns: 540px 1fr;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1120px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 13px;
+    color: #f0f6fc;
+  }
+  .canvas-wrap {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    background: #090c10;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    padding: 6px;
+  }
+  canvas#boardCanvas {
+    border-radius: 6px;
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+  .controls-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .controls-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* Chat / Task Box */
+  .chat-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .quick-prompts {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .quick-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+    background: rgba(59, 130, 246, 0.12);
+    border-color: rgba(59, 130, 246, 0.4);
+    color: #93c5fd;
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+  }
+  .chat-input-row input {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .chat-history {
+    max-height: 150px;
+    overflow-y: auto;
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .chat-msg { line-height: 1.4; }
+  .chat-msg .who { font-weight: 700; margin-right: 6px; }
+  .who-user { color: #60a5fa; }
+  .who-agent { color: #4ade80; }
+  .who-sys { color: #fbbf24; }
+  .who-err { color: #f87171; }
+
+  /* Metrics Grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 720px) {
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .metric-box {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .metric-label { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .metric-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .metric-sub { color: var(--muted); font-size: 11px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  /* Sparkline Chart */
+  canvas#chartCanvas {
+    width: 100%;
+    height: 160px;
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 3px;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .lg-e2e::before { background: #3b82f6; }
+  .lg-ttft::before { background: #22c55e; }
+  .lg-int::before { background: #f59e0b; }
+  .lg-hit::before { background: #a855f7; }
+
+  /* GPU strip */
+  .gpu-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .gpu-chip {
+    background: #0b0f14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Step Log Table */
+  .table-wrap {
+    max-height: 290px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #21262d;
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    background: #161b22;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .tag-ok { color: var(--green); font-weight: 600; }
+  .tag-noop { color: var(--amber); font-weight: 600; }
+  .tag-err { color: var(--red); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🎮 EmbodiedDive 2048 实时流式视觉 Agent 测试台</span>
+    <span class="pill"><span id="srvDot" class="dot"></span><span id="srvStatus">探测服务端...</span></span>
+    <span class="pill"><span id="wsDot" class="dot"></span><span id="wsStatus">WS 未连接</span></span>
+  </div>
+  <div class="conn-bar">
+    <input id="serverUrl" type="text" size="26" placeholder="http://1.94.0.106:31234" />
+    <input id="bearerToken" type="password" size="22" placeholder="Bearer Token (已在启动参数配好可留空)" />
+    <button id="btnRefreshHealth">刷新遥测</button>
+  </div>
+</header>
+
+<main>
+  <!-- Left Column: Live 2048 Visual Stream + Chat Control -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="card">
+      <div class="card-title">
+        <span>实时传输画面（32B EDVF 二进制帧流）</span>
+        <span id="streamStats" style="color:var(--muted);font-weight:500;font-size:11px;">0 帧已发送 · 0.0 FPS</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="boardCanvas" width="512" height="384"></canvas>
+      </div>
+      <div class="controls-row">
+        <label>分辨率
+          <select id="profileSel">
+            <option value="default" selected>512×384 (192 tok)</option>
+            <option value="cruise">384×288 (108 tok)</option>
+          </select>
+        </label>
+        <label>推帧率
+          <select id="fpsSel">
+            <option value="2" selected>2 Hz</option>
+            <option value="3">3 Hz</option>
+            <option value="5">5 Hz</option>
+            <option value="1">1 Hz</option>
+          </select>
+        </label>
+        <label>思考档
+          <select id="effortSel">
+            <option value="off" selected>off (亚秒)</option>
+            <option value="low">low (重规划)</option>
+          </select>
+        </label>
+        <label title="关闭后仅靠画面识别棋盘，不向 tool.result 附带数字矩阵">
+          <input id="pureVisionChk" type="checkbox" checked /> 纯视觉模式
+        </label>
+      </div>
+      <div class="controls-row">
+        <button id="btnPause" disabled>⏸ 暂停交互</button>
+        <button id="btnAbort" class="danger" disabled>🛑 急停 (20ms Abort)</button>
+        <button id="btnReset">🔄 重置 2048</button>
+        <button id="btnExport">💾 导出压测 JSON</button>
+        <span style="color:var(--muted);font-size:11px;margin-left:auto;">也可用方向键手动试玩</span>
+      </div>
+    </div>
+
+    <div class="card chat-box">
+      <div class="card-title">
+        <span>任务指令与随时文字纠偏（task.start / task.steer）</span>
+        <span id="sessionLabel" style="color:var(--muted);font-size:11px;">空闲</span>
+      </div>
+      <div class="quick-prompts">
+        <button class="quick-btn" data-prompt="玩2048这个游戏">▶ 玩2048这个游戏</button>
+        <button class="quick-btn" data-prompt="优先把最大数字固定在左上角，尽量只用 left 和 up，避免 down">↖ 角落策略纠偏</button>
+        <button class="quick-btn" data-prompt="如果连续两次方向无效，立刻换另一个方向把相邻相同数字合并">🔀 破死锁纠偏</button>
+        <button class="quick-btn" data-prompt="重新开一局2048继续玩">🔄 重开一局</button>
+      </div>
+      <div class="chat-input-row">
+        <input id="chatInput" type="text" placeholder="输入「玩2048这个游戏」开始；运行中输入文字将即时抢占纠偏..." value="玩2048这个游戏" />
+        <button id="btnSend" class="primary">发送</button>
+      </div>
+      <div id="chatHistory" class="chat-history"></div>
+    </div>
+  </div>
+
+  <!-- Right Column: Real-Time Performance Dashboard -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="metrics-grid">
+      <div class="metric-box">
+        <div class="metric-label">单步端到端耗时 (E2E)</div>
+        <div id="mE2e" class="metric-val" style="color:#60a5fa;">—</div>
+        <div id="mE2eSub" class="metric-sub">P50 — · P95 —</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">工具调用间隔耗时</div>
+        <div id="mInterval" class="metric-val" style="color:#fbbf24;">—</div>
+        <div id="mIntervalSub" class="metric-sub">P50 — · 0.00 步/秒</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">服务端 TTFT / Warm</div>
+        <div id="mTtft" class="metric-val" style="color:#4ade80;">—</div>
+        <div id="mTtftSub" class="metric-sub">LLM — · Warm —</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">MambaRadixCache 命中率</div>
+        <div id="mCache" class="metric-val" style="color:#c084fc;">—</div>
+        <div id="mCacheSub" class="metric-sub">Prompt — · Epoch 1</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>实时性能曲线（最近 60 步）</span>
+        <div class="legend">
+          <span class="lg-e2e">E2E (ms)</span>
+          <span class="lg-ttft">TTFT (ms)</span>
+          <span class="lg-int">调用间隔 (ms)</span>
+          <span class="lg-hit">Cache 命中 (%)</span>
+        </div>
+      </div>
+      <canvas id="chartCanvas" width="800" height="160"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>4× RTX 4090 服务端实时遥测 (/healthz)</span>
+        <span id="hostMemLabel" style="color:var(--muted);font-size:11px;">RAM — · /dev/shm —</span>
+      </div>
+      <div id="gpuStrip" class="gpu-strip">
+        <div class="gpu-chip">GPU 0: 等待采集...</div>
+        <div class="gpu-chip">GPU 1: 等待采集...</div>
+        <div class="gpu-chip">GPU 2: 等待采集...</div>
+        <div class="gpu-chip">GPU 3: 等待采集...</div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;">
+      <div class="card-title">
+        <span>工具调用流水与步级性能明细</span>
+        <span id="gameSummaryLabel" style="color:var(--muted);font-size:11px;">得分 0 · 最大格 2 · 有效率 —</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>工具调用</th>
+              <th>棋盘结果</th>
+              <th>E2E(ms)</th>
+              <th>间隔(ms)</th>
+              <th>TTFT(ms)</th>
+              <th>LLM(ms)</th>
+              <th>Warm(ms)</th>
+              <th>Hit%</th>
+              <th>Prompt</th>
+              <th>语法</th>
+            </tr>
+          </thead>
+          <tbody id="stepTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ============================================================================
+// 1. 2048 Game Engine + High-Contrast 512x384 / 384x288 Visual Canvas Renderer
+// ============================================================================
+const TILE_COLORS = {
+  0:    { bg: "#2b323c", fg: "#6e7681" },
+  2:    { bg: "#eee4da", fg: "#2d2a26" },
+  4:    { bg: "#ede0c8", fg: "#2d2a26" },
+  8:    { bg: "#f2b179", fg: "#ffffff" },
+  16:   { bg: "#f59563", fg: "#ffffff" },
+  32:   { bg: "#f67c5f", fg: "#ffffff" },
+  64:   { bg: "#f65e3b", fg: "#ffffff" },
+  128:  { bg: "#edcf72", fg: "#222222" },
+  256:  { bg: "#edcc61", fg: "#222222" },
+  512:  { bg: "#edc850", fg: "#222222" },
+  1024: { bg: "#edc53f", fg: "#111111" },
+  2048: { bg: "#22c55e", fg: "#ffffff" },
+};
+
+class Game2048 {
+  constructor() {
+    this.best = 0;
+    this.reset();
+  }
+
+  reset() {
+    this.grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    this.score = 0;
+    this.moves = 0;
+    this.validMoves = 0;
+    this.invalidStreak = 0;
+    this.lastDir = "NONE";
+    this.lastMoved = true;
+    this.won = false;
+    this.gameOver = false;
+    this.spawnTile();
+    this.spawnTile();
+  }
+
+  spawnTile() {
+    const empty = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (this.grid[r][c] === 0) empty.push([r, c]);
+      }
+    }
+    if (!empty.length) return false;
+    const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+    this.grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+    return true;
+  }
+
+  maxTile() {
+    let m = 0;
+    for (const row of this.grid) for (const v of row) if (v > m) m = v;
+    return m;
+  }
+
+  canMove() {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (this.grid[r][c] === 0) return true;
+        if (c < 3 && this.grid[r][c] === this.grid[r][c + 1]) return true;
+        if (r < 3 && this.grid[r][c] === this.grid[r + 1][c]) return true;
+      }
+    }
+    return false;
+  }
+
+  validDirections() {
+    const dirs = ["up", "down", "left", "right"];
+    return dirs.filter((d) => this._simulateMove(d).changed);
+  }
+
+  _slideRowLeft(row) {
+    const nz = row.filter((v) => v !== 0);
+    const out = [];
+    let gained = 0;
+    for (let i = 0; i < nz.length; i++) {
+      if (i + 1 < nz.length && nz[i] === nz[i + 1]) {
+        const merged = nz[i] * 2;
+        out.push(merged);
+        gained += merged;
+        i++;
+      } else {
+        out.push(nz[i]);
+      }
+    }
+    while (out.length < 4) out.push(0);
+    return { row: out, gained };
+  }
+
+  _simulateMove(direction) {
+    const next = this.grid.map((r) => r.slice());
+    let gained = 0;
+    let changed = false;
+
+    const getLine = (idx) => {
+      if (direction === "left") return next[idx].slice();
+      if (direction === "right") return next[idx].slice().reverse();
+      if (direction === "up") return [0, 1, 2, 3].map((r) => next[r][idx]);
+      return [3, 2, 1, 0].map((r) => next[r][idx]);
+    };
+    const setLine = (idx, vals) => {
+      if (direction === "left") {
+        for (let c = 0; c < 4; c++) next[idx][c] = vals[c];
+      } else if (direction === "right") {
+        for (let c = 0; c < 4; c++) next[idx][3 - c] = vals[c];
+      } else if (direction === "up") {
+        for (let r = 0; r < 4; r++) next[r][idx] = vals[r];
+      } else {
+        for (let r = 0; r < 4; r++) next[3 - r][idx] = vals[r];
+      }
+    };
+
+    for (let i = 0; i < 4; i++) {
+      const before = getLine(i);
+      const { row: after, gained: g } = this._slideRowLeft(before);
+      gained += g;
+      for (let k = 0; k < 4; k++) {
+        if (before[k] !== after[k]) changed = true;
+      }
+      setLine(i, after);
+    }
+    return { next, gained, changed };
+  }
+
+  move(direction) {
+    const dir = String(direction || "").toLowerCase().trim();
+    if (!["up", "down", "left", "right"].includes(dir)) {
+      return { moved: false, gained: 0, error: `invalid direction: ${direction}` };
+    }
+    const { next, gained, changed } = this._simulateMove(dir);
+    this.moves += 1;
+    this.lastDir = dir.toUpperCase();
+    this.lastMoved = changed;
+
+    if (changed) {
+      this.grid = next;
+      this.score += gained;
+      if (this.score > this.best) this.best = this.score;
+      this.validMoves += 1;
+      this.invalidStreak = 0;
+      this.spawnTile();
+      if (this.maxTile() >= 2048) this.won = true;
+      if (!this.canMove()) this.gameOver = true;
+    } else {
+      this.invalidStreak += 1;
+      if (!this.canMove()) this.gameOver = true;
+    }
+
+    return {
+      moved: changed,
+      direction: dir,
+      gained,
+      score: this.score,
+      max_tile: this.maxTile(),
+      moves: this.moves,
+      won: this.won,
+      game_over: this.gameOver,
+      valid_directions: this.validDirections(),
+    };
+  }
+}
+
+const game = new Game2048();
+const boardCanvas = document.getElementById("boardCanvas");
+const bctx = boardCanvas.getContext("2d");
+
+function renderBoardCanvas() {
+  const w = boardCanvas.width;
+  const h = boardCanvas.height;
+
+  // Clean high-contrast studio background
+  bctx.fillStyle = "#141921";
+  bctx.fillRect(0, 0, w, h);
+
+  // Top HUD bar (readable by ViT at both 512x384 and 384x288)
+  const hudH = Math.round(h * 0.14);
+  bctx.fillStyle = "#0b0f14";
+  bctx.fillRect(0, 0, w, hudH);
+  bctx.fillStyle = "#f0f6fc";
+  bctx.font = `bold ${Math.round(hudH * 0.44)}px system-ui, sans-serif`;
+  bctx.textAlign = "left";
+  bctx.textBaseline = "middle";
+  bctx.fillText(
+    `2048  SCORE:${game.score}  MAX:${game.maxTile()}  MOVES:${game.moves}`,
+    12,
+    hudH / 2
+  );
+  bctx.textAlign = "right";
+  bctx.fillStyle = game.lastMoved ? "#4ade80" : "#f59e0b";
+  bctx.fillText(
+    `LAST:${game.lastDir}${game.lastMoved ? "" : "(NO-OP)"}`,
+    w - 12,
+    hudH / 2
+  );
+
+  // Square 4x4 board centered below HUD
+  const pad = Math.round(h * 0.03);
+  const availH = h - hudH - pad * 2;
+  const boardSize = Math.min(availH, w - pad * 2);
+  const bx = Math.round((w - boardSize) / 2);
+  const by = hudH + Math.round((h - hudH - boardSize) / 2);
+
+  bctx.fillStyle = "#3b434f";
+  roundRect(bctx, bx, by, boardSize, boardSize, 10);
+  bctx.fill();
+
+  const gap = Math.max(6, Math.round(boardSize * 0.032));
+  const cell = (boardSize - gap * 5) / 4;
+
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const val = game.grid[r][c];
+      const cx = bx + gap + c * (cell + gap);
+      const cy = by + gap + r * (cell + gap);
+      const style = TILE_COLORS[val] || { bg: "#9333ea", fg: "#ffffff" };
+
+      bctx.fillStyle = style.bg;
+      roundRect(bctx, cx, cy, cell, cell, 7);
+      bctx.fill();
+
+      if (val > 0) {
+        const digits = String(val).length;
+        const fontSize = Math.round(cell * (digits <= 2 ? 0.48 : digits === 3 ? 0.38 : 0.31));
+        bctx.fillStyle = style.fg;
+        bctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+        bctx.textAlign = "center";
+        bctx.textBaseline = "middle";
+        bctx.fillText(String(val), cx + cell / 2, cy + cell / 2 + 1);
+      }
+    }
+  }
+
+  // Status badge on left/right margins if wide enough
+  if (bx > 68) {
+    bctx.fillStyle = "#8b949e";
+    bctx.font = `bold ${Math.round(h * 0.036)}px monospace`;
+    bctx.textAlign = "center";
+    bctx.fillText("UP ↑", bx / 2, by + 24);
+    bctx.fillText("LEFT ←", bx / 2, by + boardSize / 2);
+    bctx.fillText("DOWN ↓", bx / 2, by + boardSize - 24);
+    bctx.fillText("RIGHT →", w - bx / 2, by + boardSize / 2);
+  }
+
+  if (game.won || game.gameOver) {
+    bctx.fillStyle = "rgba(13, 17, 23, 0.72)";
+    bctx.fillRect(bx, by, boardSize, boardSize);
+    bctx.fillStyle = game.won ? "#4ade80" : "#f87171";
+    bctx.font = `800 ${Math.round(boardSize * 0.13)}px system-ui, sans-serif`;
+    bctx.textAlign = "center";
+    bctx.textBaseline = "middle";
+    bctx.fillText(game.won ? "YOU WIN 2048!" : "GAME OVER", bx + boardSize / 2, by + boardSize / 2);
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// ============================================================================
+// 2. 32-Byte Little-Endian EDVF Binary Frame Packer (exact server protocol)
+// ============================================================================
+const PROFILE_META = {
+  cruise:  { code: 0, w: 384, h: 288 },
+  default: { code: 1, w: 512, h: 384 },
+};
+const FLAG_FORCE_KEYFRAME   = 0x01;
+const FLAG_ACTION_END_FRAME = 0x02;
+
+function packEdvfFrame(jpegBytes, profileKey, poseX, flags) {
+  const meta = PROFILE_META[profileKey] || PROFILE_META.default;
+  const buf = new ArrayBuffer(32 + jpegBytes.byteLength);
+  const view = new DataView(buf);
+  // magic "EDVF"
+  view.setUint8(0, 0x45);
+  view.setUint8(1, 0x44);
+  view.setUint8(2, 0x56);
+  view.setUint8(3, 0x46);
+  view.setUint8(4, 1);         // version
+  view.setUint8(5, meta.code); // profile
+  view.setUint16(6, 0, true);  // cam_id
+  view.setBigUint64(8, BigInt(Date.now()), true);
+  view.setFloat32(16, poseX, true);
+  view.setFloat32(20, 0.0, true);
+  view.setFloat32(24, 0.0, true);
+  view.setUint32(28, flags, true);
+  new Uint8Array(buf, 32).set(jpegBytes);
+  return buf;
+}
+
+function canvasToJpegBytes() {
+  return new Promise((resolve, reject) => {
+    boardCanvas.toBlob(
+      (blob) => {
+        if (!blob) return reject(new Error("canvas.toBlob returned null"));
+        blob.arrayBuffer().then((ab) => resolve(new Uint8Array(ab))).catch(reject);
+      },
+      "image/jpeg",
+      0.88
+    );
+  });
+}
+
+// ============================================================================
+// 3. 2048 Custom Tools Schema (alphabetically sorted for KV/Mamba cache stability)
+// ============================================================================
+const GAME_2048_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "finish_task",
+      description: "Declare the 2048 game finished when 2048 is reached or user asked to stop.",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: { type: "string" }
+        },
+        required: ["summary"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "move_board",
+      description: "Slide and merge all tiles on the 2048 board in one direction (up, down, left, or right).",
+      parameters: {
+        type: "object",
+        properties: {
+          direction: {
+            type: "string",
+            enum: ["up", "down", "left", "right"],
+            description: "Direction to slide tiles."
+          }
+        },
+        required: ["direction"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "restart_game",
+      description: "Reset the 2048 board to start a brand new game when the current game is over.",
+      parameters: {
+        type: "object",
+        properties: {
+          reason: { type: "string" }
+        },
+        required: ["reason"]
+      }
+    }
+  }
+];
+
+// ============================================================================
+// 4. WebSocket Session State, Frame Pump & Real-Time Metrics Collector
+// ============================================================================
+let ws = null;
+let sessionActive = false;
+let paused = false;
+let sessionId = null;
+let epochId = 1;
+let frameTimer = null;
+let framesSent = 0;
+let frameWindowTimes = [];
+let poseSeq = 0;
+
+let decisionSentAt = 0;
+let lastToolCallAt = 0;
+let sessionStartedAt = 0;
+let stepHistory = []; // {step, name, args, result, e2eMs, intervalMs, ttftMs, totalMs, warmMs, hitPct, promptTok, syntax}
+
+const el = (id) => document.getElementById(id);
+
+function appendChat(who, cls, text) {
+  const box = el("chatHistory");
+  const div = document.createElement("div");
+  div.className = "chat-msg";
+  const ts = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  div.innerHTML = `<span class="who ${cls}">[${ts} ${who}]</span><span>${escapeHtml(text)}</span>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function setWsBadge(state, text) {
+  el("wsDot").className = "dot " + (state === "ok" ? "ok" : state === "err" ? "err" : "warn");
+  el("wsStatus").textContent = text;
+}
+
+function percentile(arr, p) {
+  if (!arr.length) return null;
+  const s = arr.slice().sort((a, b) => a - b);
+  const idx = Math.min(s.length - 1, Math.max(0, Math.round((p / 100) * (s.length - 1))));
+  return s[idx];
+}
+
+function fmtMs(v) {
+  return v == null || Number.isNaN(v) ? "—" : `${v.toFixed(1)} ms`;
+}
+
+async function sendLiveFrame(flags = 0) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !sessionActive) return;
+  try {
+    const profileKey = el("profileSel").value;
+    const jpeg = await canvasToJpegBytes();
+    poseSeq += (flags & FLAG_ACTION_END_FRAME) ? 0.1 : 0.0;
+    const pkt = packEdvfFrame(jpeg, profileKey, poseSeq, flags);
+    ws.send(pkt);
+    framesSent += 1;
+    const now = performance.now();
+    frameWindowTimes.push(now);
+    frameWindowTimes = frameWindowTimes.filter((t) => now - t <= 2000);
+    const fps = frameWindowTimes.length / 2.0;
+    el("streamStats").textContent = `${framesSent} 帧已发送 · ${fps.toFixed(1)} FPS · ${(jpeg.byteLength / 1024).toFixed(1)} KB/帧`;
+  } catch (err) {
+    console.warn("frame send error:", err);
+  }
+}
+
+function startFramePump() {
+  stopFramePump();
+  const fps = Number(el("fpsSel").value) || 2;
+  const intervalMs = Math.max(150, Math.round(1000 / fps));
+  frameTimer = setInterval(() => {
+    if (!paused && sessionActive) {
+      sendLiveFrame(0);
+    }
+  }, intervalMs);
+}
+
+function stopFramePump() {
+  if (frameTimer) {
+    clearInterval(frameTimer);
+    frameTimer = null;
+  }
+}
+
+function updateProfileCanvasSize() {
+  const meta = PROFILE_META[el("profileSel").value] || PROFILE_META.default;
+  boardCanvas.width = meta.w;
+  boardCanvas.height = meta.h;
+  renderBoardCanvas();
+}
+
+function buildGoalPrompt(userText) {
+  return (
+    `用户指令：${userText}\n` +
+    `你正在通过实时视频画面玩 2048 益智游戏（4×4 棋盘，目标合成 2048 并尽可能拿高分）。` +
+    `请直接观察最新视频帧中的 4×4 数字分布，每次仅调用一次 move_board(direction) 滑动合并相同数字。` +
+    `若上次方向无效（moved=false），务必换一个可移动方向；若游戏结束可调用 restart_game 或 finish_task。`
+  );
+}
+
+function connectAndStartTask(userText) {
+  if (ws && ws.readyState === WebSocket.OPEN && sessionActive) {
+    // Mid-task steer!
+    appendChat("用户纠偏", "who-user", userText);
+    decisionSentAt = performance.now();
+    ws.send(JSON.stringify({
+      type: "task.steer",
+      text: userText,
+      preempt: true,
+      reasoning_effort: el("effortSel").value,
+    }));
+    return;
+  }
+
+  // Fresh WS session
+  if (ws) {
+    try { ws.close(); } catch (_) {}
+  }
+  stopFramePump();
+  stepHistory = [];
+  framesSent = 0;
+  lastToolCallAt = 0;
+  sessionStartedAt = performance.now();
+  epochId = 1;
+  paused = false;
+  el("stepTableBody").innerHTML = "";
+  updateMetricsUI();
+
+  const srvUrl = el("serverUrl").value.trim();
+  const tok = el("bearerToken").value.trim();
+  const qs = new URLSearchParams();
+  if (srvUrl) qs.set("server_url", srvUrl);
+  if (tok) qs.set("token", tok);
+
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const bridgeUrl = `${proto}://${location.host}/ws/bridge?${qs.toString()}`;
+  setWsBadge("warn", "连接中...");
+  appendChat("用户", "who-user", userText);
+
+  ws = new WebSocket(bridgeUrl);
+  ws.binaryType = "arraybuffer";
+
+  ws.onopen = () => {
+    setWsBadge("warn", "已连本地桥接...");
+  };
+
+  ws.onmessage = async (event) => {
+    if (typeof event.data !== "string") return;
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+
+    if (msg.type === "bridge.connected") {
+      setWsBadge("ok", "WS 已连接");
+      sessionId = `mac2048_${Date.now()}`;
+      el("sessionLabel").textContent = `会话 ${sessionId}`;
+      ws.send(JSON.stringify({
+        type: "task.start",
+        session_id: sessionId,
+        robot_id: "mac-2048-tester",
+        goal: buildGoalPrompt(userText),
+        tools: GAME_2048_TOOLS,
+        watch_while_acting: false,
+        evict_previous: true,
+        reasoning_effort: el("effortSel").value,
+        resolution_profile: el("profileSel").value,
+      }));
+      return;
+    }
+
+    if (msg.type === "session.ready") {
+      sessionActive = true;
+      epochId = msg.epoch_id || 1;
+      el("btnPause").disabled = false;
+      el("btnAbort").disabled = false;
+      appendChat("系统", "who-sys", `会话就绪 (profile=${msg.resolution_profile}, tools=${msg.tools_count}, epoch_watermark=${msg.epoch_step_watermark}步)`);
+      startFramePump();
+
+      // Send initial keyframe immediately + trigger first decision
+      renderBoardCanvas();
+      await sendLiveFrame(FLAG_FORCE_KEYFRAME | FLAG_ACTION_END_FRAME);
+      await triggerNextDecision("", true, { event: "game_started", score: game.score, max_tile: game.maxTile() });
+      return;
+    }
+
+    if (msg.type === "tool.call") {
+      await handleToolCall(msg);
+      return;
+    }
+
+    if (msg.type === "epoch.rolled") {
+      epochId = msg.new_epoch_id;
+      appendChat("系统", "who-sys", `Epoch 滚动 ${msg.old_epoch_id} → ${msg.new_epoch_id}（清理 ${msg.cleaned_frames} 帧）`);
+      updateMetricsUI();
+      return;
+    }
+
+    if (msg.type === "task.completed") {
+      appendChat("Agent", "who-agent", `任务完结：${msg.summary}`);
+      recordStep(msg, "finish_task", { summary: msg.summary }, "完成");
+      stopSessionUI("已完成");
+      return;
+    }
+
+    if (msg.type === "error") {
+      appendChat("错误", "who-err", `[${msg.code}] ${msg.message}`);
+      if (!msg.recoverable) {
+        stopSessionUI("已断开");
+      }
+      return;
+    }
+  };
+
+  ws.onerror = () => {
+    setWsBadge("err", "WS 异常");
+  };
+
+  ws.onclose = () => {
+    stopSessionUI("WS 已断开");
+  };
+}
+
+async function handleToolCall(msg) {
+  const now = performance.now();
+  const e2eMs = decisionSentAt > 0 ? now - decisionSentAt : (msg.metrics?.total_ms || 0);
+  const intervalMs = lastToolCallAt > 0 ? now - lastToolCallAt : null;
+  lastToolCallAt = now;
+
+  let outcomeText = "";
+  let toolResultObj = {};
+  let ok = true;
+
+  if (msg.name === "move_board") {
+    const dir = msg.arguments?.direction;
+    const res = game.move(dir);
+    renderBoardCanvas();
+    if (res.moved) {
+      outcomeText = `✓ +${res.gained} (分:${res.score} 最大:${res.max_tile})`;
+    } else {
+      ok = false;
+      outcomeText = `✗ 无效方向 (可选:${(res.valid_directions || []).join("/") || "无"})`;
+    }
+    toolResultObj = el("pureVisionChk").checked
+      ? {
+          moved: res.moved,
+          direction: res.direction,
+          gained: res.gained,
+          score: res.score,
+          max_tile: res.max_tile,
+          game_over: res.game_over,
+          hint: res.moved ? "ok" : `direction '${res.direction}' caused no movement, pick another direction`,
+        }
+      : {
+          ...res,
+          board: game.grid,
+        };
+  } else if (msg.name === "restart_game") {
+    game.reset();
+    renderBoardCanvas();
+    outcomeText = "🔄 已重置新局";
+    toolResultObj = { restarted: true, score: 0, max_tile: game.maxTile() };
+  } else {
+    outcomeText = JSON.stringify(msg.arguments || {});
+    toolResultObj = { ok: true };
+  }
+
+  recordStep(msg, msg.name, msg.arguments || {}, outcomeText, e2eMs, intervalMs, ok);
+
+  if (paused || !sessionActive) return;
+
+  // Send the fresh post-move board frame immediately (with FORCE_KEYFRAME + ACTION_END)
+  await sendLiveFrame(FLAG_FORCE_KEYFRAME | FLAG_ACTION_END_FRAME);
+  await triggerNextDecision(msg.call_id, ok, toolResultObj);
+}
+
+async function triggerNextDecision(callId, ok, resultObj) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !sessionActive || paused) return;
+  const telemetry = {
+    score: game.score,
+    max_tile: game.maxTile(),
+    moves: game.moves,
+    game_over: game.gameOver,
+    won: game.won,
+  };
+  decisionSentAt = performance.now();
+  ws.send(JSON.stringify({
+    type: "tool.result",
+    call_id: callId,
+    ok,
+    result: resultObj,
+    telemetry,
+    request_decision: true,
+    reasoning_effort: el("effortSel").value,
+  }));
+}
+
+function recordStep(msg, name, args, outcomeText, e2eMs = 0, intervalMs = null, ok = true) {
+  const m = msg.metrics || {};
+  const rec = {
+    step: msg.step || stepHistory.length + 1,
+    name,
+    args,
+    outcomeText,
+    ok,
+    e2eMs: Number(e2eMs.toFixed(1)),
+    intervalMs: intervalMs != null ? Number(intervalMs.toFixed(1)) : null,
+    ttftMs: m.ttft_ms ?? null,
+    totalMs: m.total_ms ?? null,
+    warmMs: m.warm_ms ?? null,
+    hitPct: m.cache_hit_pct ?? null,
+    promptTok: m.prompt_tokens ?? null,
+    cachedTok: m.cached_tokens ?? null,
+    syntax: msg.syntax || "—",
+    score: game.score,
+    maxTile: game.maxTile(),
+  };
+  stepHistory.push(rec);
+
+  const tbody = el("stepTableBody");
+  const tr = document.createElement("tr");
+  const dirArrow = { up: "↑ up", down: "↓ down", left: "← left", right: "→ right" }[args.direction] || "";
+  const callStr = name === "move_board" ? `move_board(${dirArrow || args.direction})` : `${name}(...)`;
+  const cls = ok ? "tag-ok" : "tag-noop";
+  tr.innerHTML = `
+    <td>${rec.step}</td>
+    <td><code>${escapeHtml(callStr)}</code></td>
+    <td class="${cls}">${escapeHtml(outcomeText)}</td>
+    <td>${rec.e2eMs}</td>
+    <td>${rec.intervalMs ?? "—"}</td>
+    <td>${rec.ttftMs ?? "—"}</td>
+    <td>${rec.totalMs ?? "—"}</td>
+    <td>${rec.warmMs != null ? rec.warmMs.toFixed(1) : "—"}</td>
+    <td>${rec.hitPct != null ? rec.hitPct + "%" : "—"}</td>
+    <td>${rec.promptTok ?? "—"}</td>
+    <td>${escapeHtml(rec.syntax)}</td>
+  `;
+  tbody.insertBefore(tr, tbody.firstChild);
+  if (tbody.children.length > 200) tbody.removeChild(tbody.lastChild);
+
+  updateMetricsUI();
+  drawPerfChart();
+}
+
+function updateMetricsUI() {
+  const last = stepHistory[stepHistory.length - 1];
+  const e2es = stepHistory.map((r) => r.e2eMs).filter((v) => v > 0);
+  const ints = stepHistory.map((r) => r.intervalMs).filter((v) => v != null && v > 0);
+  const elapsedS = sessionStartedAt > 0 ? Math.max(0.1, (performance.now() - sessionStartedAt) / 1000) : 1;
+
+  if (!last) {
+    el("mE2e").textContent = "—";
+    el("mE2eSub").textContent = "P50 — · P95 —";
+    el("mInterval").textContent = "—";
+    el("mIntervalSub").textContent = "P50 — · 0.00 步/秒";
+    el("mTtft").textContent = "—";
+    el("mTtftSub").textContent = "LLM — · Warm —";
+    el("mCache").textContent = "—";
+    el("mCacheSub").textContent = `Prompt — · Epoch ${epochId}`;
+  } else {
+    el("mE2e").textContent = fmtMs(last.e2eMs);
+    el("mE2eSub").textContent = `P50 ${fmtMs(percentile(e2es, 50))} · P95 ${fmtMs(percentile(e2es, 95))}`;
+
+    el("mInterval").textContent = fmtMs(last.intervalMs);
+    const sps = (stepHistory.length / elapsedS).toFixed(2);
+    el("mIntervalSub").textContent = `P50 ${fmtMs(percentile(ints, 50))} · ${sps} 步/秒`;
+
+    el("mTtft").textContent = fmtMs(last.ttftMs);
+    el("mTtftSub").textContent = `LLM ${fmtMs(last.totalMs)} · Warm ${fmtMs(last.warmMs)}`;
+
+    el("mCache").textContent = last.hitPct != null ? `${last.hitPct.toFixed(1)}%` : "—";
+    el("mCacheSub").textContent = `Prompt ${last.promptTok ?? "—"} · Epoch ${epochId}`;
+  }
+
+  const validPct = game.moves > 0 ? ((game.validMoves / game.moves) * 100).toFixed(1) + "%" : "—";
+  el("gameSummaryLabel").textContent = `得分 ${game.score} (最高 ${game.best}) · 最大格 ${game.maxTile()} · 有效移动率 ${validPct} (${game.validMoves}/${game.moves})`;
+}
+
+function drawPerfChart() {
+  const canvas = el("chartCanvas");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const slice = stepHistory.slice(-60);
+  if (slice.length < 2) return;
+
+  const padL = 44, padR = 38, padT = 14, padB = 18;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const maxMs = Math.max(
+    1000,
+    ...slice.map((r) => Math.max(r.e2eMs || 0, r.intervalMs || 0, r.ttftMs || 0))
+  );
+
+  // Grid lines & 1000ms sub-second reference line
+  ctx.strokeStyle = "#21262d";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (plotH * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+    ctx.stroke();
+    ctx.fillStyle = "#6e7681";
+    ctx.font = "10px monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${Math.round(maxMs * (1 - i / 4))}`, padL - 5, y + 3);
+  }
+
+  const y1s = padT + plotH * (1 - Math.min(1, 1000 / maxMs));
+  ctx.strokeStyle = "rgba(239, 68, 68, 0.45)";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(padL, y1s);
+  ctx.lineTo(w - padR, y1s);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const drawSeries = (getter, color, yMax) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    slice.forEach((rec, i) => {
+      const val = getter(rec);
+      if (val == null) return;
+      const x = padL + (plotW * i) / Math.max(1, slice.length - 1);
+      const y = padT + plotH * (1 - Math.min(1, val / yMax));
+      if (!started) {
+        ctx.moveTo(x, y);
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+    });
+    ctx.stroke();
+  };
+
+  drawSeries((r) => r.intervalMs, "#f59e0b", maxMs);
+  drawSeries((r) => r.e2eMs, "#3b82f6", maxMs);
+  drawSeries((r) => r.ttftMs, "#22c55e", maxMs);
+  drawSeries((r) => r.hitPct, "#a855f7", 100);
+}
+
+function stopSessionUI(label) {
+  sessionActive = false;
+  paused = false;
+  stopFramePump();
+  setWsBadge("err", label);
+  el("btnPause").disabled = true;
+  el("btnPause").textContent = "⏸ 暂停交互";
+  el("btnAbort").disabled = true;
+  el("sessionLabel").textContent = label;
+}
+
+// ============================================================================
+// 5. Server /healthz 4x RTX 4090 Telemetry Poller
+// ============================================================================
+async function pollHealthz() {
+  const srvUrl = el("serverUrl").value.trim();
+  const qs = srvUrl ? `?server_url=${encodeURIComponent(srvUrl)}` : "";
+  try {
+    const resp = await fetch(`/api/healthz${qs}`);
+    const data = await resp.json();
+    if (resp.ok && data.status === "ok") {
+      el("srvDot").className = "dot ok";
+      el("srvStatus").textContent = `4×4090 在线 (${data.backend_llm?.healthy ? "SGLang OK" : "Degraded"})`;
+    } else {
+      el("srvDot").className = "dot err";
+      el("srvStatus").textContent = `服务端异常 (${data.status || resp.status})`;
+    }
+    if (Array.isArray(data.gpus) && data.gpus.length) {
+      el("gpuStrip").innerHTML = data.gpus.map((g) => `
+        <div class="gpu-chip">
+          <div style="font-weight:700;color:#e6edf3;">GPU ${g.index} · ${g.utilization_gpu_pct}%</div>
+          <div style="color:#8b949e;">${(g.memory_used_mib / 1024).toFixed(1)} / ${(g.memory_total_mib / 1024).toFixed(1)} GiB</div>
+          <div style="color:#8b949e;">${g.temperature_c}°C · ${g.power_w} W</div>
+        </div>
+      `).join("");
+    }
+    if (data.host_ram && data.shm_tmpfs) {
+      const ramUsed = (data.host_ram.used_mib / 1024).toFixed(1);
+      const ramTot = (data.host_ram.total_mib / 1024).toFixed(0);
+      const shmMb = (data.shm_tmpfs.gateway_used_bytes / (1024 * 1024)).toFixed(1);
+      el("hostMemLabel").textContent = `RAM ${ramUsed}/${ramTot} GiB · /dev/shm 网关已用 ${shmMb} MiB · 活跃会话 ${data.gateway_sessions?.active_count ?? 0}`;
+    }
+  } catch (err) {
+    el("srvDot").className = "dot err";
+    el("srvStatus").textContent = "无法访问服务端";
+  }
+}
+
+// ============================================================================
+// 6. Wire UI Controls & Keyboard
+// ============================================================================
+el("btnSend").onclick = () => {
+  const txt = el("chatInput").value.trim();
+  if (!txt) return;
+  connectAndStartTask(txt);
+};
+el("chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") el("btnSend").click();
+});
+document.querySelectorAll(".quick-btn").forEach((btn) => {
+  btn.onclick = () => {
+    const prompt = btn.dataset.prompt;
+    el("chatInput").value = prompt;
+    connectAndStartTask(prompt);
+  };
+});
+
+el("btnPause").onclick = async () => {
+  paused = !paused;
+  el("btnPause").textContent = paused ? "▶ 继续交互" : "⏸ 暂停交互";
+  appendChat("系统", "who-sys", paused ? "已暂停自动交互" : "恢复自动交互");
+  if (!paused && sessionActive) {
+    await sendLiveFrame(FLAG_FORCE_KEYFRAME | FLAG_ACTION_END_FRAME);
+    await triggerNextDecision("", true, { resumed: true, score: game.score });
+  }
+};
+
+el("btnAbort").onclick = () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "session.abort", reason: "mac_user_estop" }));
+    paused = true;
+    el("btnPause").textContent = "▶ 继续交互";
+    appendChat("系统", "who-sys", "已触发 20ms 急停 (/abort_request)");
+  }
+};
+
+el("btnReset").onclick = () => {
+  game.reset();
+  renderBoardCanvas();
+  appendChat("系统", "who-sys", "已重置 2048 棋盘");
+};
+
+el("btnExport").onclick = () => {
+  const blob = new Blob(
+    [JSON.stringify({ sessionId, score: game.score, maxTile: game.maxTile(), steps: stepHistory }, null, 2)],
+    { type: "application/json" }
+  );
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `embodied_2048_bench_${Date.now()}.json`;
+  a.click();
+};
+
+el("profileSel").onchange = updateProfileCanvasSize;
+el("fpsSel").onchange = () => { if (sessionActive) startFramePump(); };
+el("btnRefreshHealth").onclick = pollHealthz;
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  if (map[e.key]) {
+    e.preventDefault();
+    game.move(map[e.key]);
+    renderBoardCanvas();
+  }
+});
+
+// Bootstrap
+(async function init() {
+  renderBoardCanvas();
+  try {
+    const cfg = await (await fetch("/api/config")).json();
+    el("serverUrl").value = cfg.server_http_url || "http://1.94.0.106:31234";
+    if (cfg.has_token) {
+      el("bearerToken").placeholder = "✓ 已通过环境变量/参数加载 Token";
+    }
+  } catch (_) {
+    el("serverUrl").value = "http://1.94.0.106:31234";
+  }
+  await pollHealthz();
+  setInterval(pollHealthz, 3000);
+})();
+</script>
+</body>
+</html>
